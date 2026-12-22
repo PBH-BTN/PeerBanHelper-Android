@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.PeerBanHelperAndroid" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/pbh_teal</item>
+        <item name="colorPrimaryVariant">@color/pbh_teal_dark</item>
+        <item name="android:statusBarColor">@color/pbh_bar_bg</item>
+    </style>
+</resources>

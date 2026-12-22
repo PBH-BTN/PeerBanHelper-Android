@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PeerBanHelper</string>
+    <string name="notification_channel_name">PeerBanHelper 守护服务</string>
+    <string name="notification_channel_desc">保持 PeerBanHelper 在后台 7×24 运行并展示局域网 WebUI 地址</string>
+    <string name="notification_title">PeerBanHelper 运行中</string>
+
+    <string name="status_running">运行中</string>
+    <string name="status_stopped">已停止</string>
+    <string name="status_stopping">正在停止…</string>
+    <string name="status_downloading">下载安装中…</string>
+    <string name="status_booting_jvm">正在启动 OpenJDK 25 与 PeerBanHelper，请稍候…</string>
+
+    <string name="action_start">启动</string>
+    <string name="action_stop">停止</string>
+    <string name="action_logs">日志</string>
+    <string name="action_settings">设置</string>
+    <string name="action_save">保存</string>
+    <string name="action_download_and_start">下载运行时与核心并启动</string>
+    <string name="action_start_service">启动 PeerBanHelper</string>
+
+    <string name="setup_missing_components">组件状态 — JRE 25: %1$s | PBH 核心: %2$s\n点击下方按钮自动从主仓库 Releases 拉取最新核心包与 Android ARM64 JRE 25。</string>
+    <string name="setup_ready_to_start">已就绪 — PBH %1$s | 堆内存上限 %2$d MB\n点击下方按钮启动后台守护服务。</string>
+    <string name="downloading_jre25">正在下载 Android OpenJDK 25…</string>
+    <string name="extracting_jre25">正在解压 OpenJDK 25…</string>
+    <string name="fetching_pbh_release">正在查询 PBH-BTN/PeerBanHelper 最新 Release…</string>
+    <string name="extracting_pbh_core">正在解压 PeerBanHelper 核心文件…</string>
+    <string name="install_failed">安装或更新失败: %1$s</string>
+    <string name="update_success">已更新至 %1$s</string>
+    <string name="import_success">已导入本地核心压缩包</string>
+    <string name="no_backup_available">没有可回滚的旧版本备份</string>
+    <string name="rollback_done">已回滚至上一版本并重启</string>
+    <string name="copied_url">已复制局域网地址: %1$s</string>
+
+    <string name="battery_temp_warning">电池温度偏高 (%.1f°C)，长期插电运行建议加强散热或使用定时插座</string>
+    <string name="logs_title">运行日志 (尾部)</string>
+    <string name="logs_empty">暂无日志输出</string>
+
+    <string name="settings_title">外壳设置</string>
+    <string name="setting_heap_mb">JVM 最大堆内存 (MB，建议 384–512)</string>
+    <string name="setting_port">WebUI 监听端口 (默认 9898)</string>
+    <string name="setting_github_mirror">GitHub 下载镜像前缀 (可选，留空直连)</string>
+    <string name="setting_auto_start_boot">手机开机后自动启动服务</string>
+    <string name="setting_ignore_battery_opt">申请忽略系统电池优化（防杀后台）</string>
+    <string name="setting_update_core">从主仓库 Releases 更新至最新 PBH</string>
+    <string name="setting_import_local_zip">手动导入本地 PeerBanHelper_*.zip</string>
+    <string name="setting_rollback_core">回滚至上一版本 PBH 核心</string>
+    <string name="settings_saved_restart_hint">设置已保存，重启服务后生效</string>
+    <string name="battery_opt_already_ignored">已在系统电池优化白名单中</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pbh_teal">#0F766E</color>
+    <color name="pbh_teal_dark">#115E59</color>
+    <color name="pbh_surface">#FFFFFF</color>
+    <color name="pbh_bar_bg">#0F172A</color>
+    <color name="pbh_warn_bg">#FEF2F2</color>
+    <color name="pbh_warn_text">#991B1B</color>
+</resources>
