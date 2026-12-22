@@ -83,6 +83,8 @@ class MainActivity : AppCompatActivity() {
 
     private var webUiLoaded = false
     private var isInstalling = false
+    private var isStarting = false
+    private var startRequestedAtMs = 0L
     private var defaultMobileUserAgent: String = ""
     private var currentLanUrl: String = "http://127.0.0.1:9898"
     private var lastSyncedAutoLoginToken: String? = null
@@ -185,9 +187,11 @@ class MainActivity : AppCompatActivity() {
         toggleBtn.setOnClickListener {
             scope.launch {
                 val running = withContext(Dispatchers.IO) { NetworkUtils.isLocalPortOpen(prefs.port) }
-                if (running) {
+                if (running || isStarting) {
+                    isStarting = false
                     PbhCoreService.stop(this@MainActivity)
                     webUiLoaded = false
+                    refreshUiState()
                     Toast.makeText(this@MainActivity, R.string.status_stopping, Toast.LENGTH_SHORT).show()
                 } else {
                     ensureInstalledAndStart()
@@ -330,6 +334,7 @@ class MainActivity : AppCompatActivity() {
                 lanUrlBadge.text = getString(R.string.lan_url_label, currentLanUrl)
 
                 if (portOpen) {
+                    isStarting = false
                     statusText.text = getString(R.string.status_running_local, port)
                     toggleBtn.text = getString(R.string.action_stop)
                     setupPanel.visibility = View.GONE
@@ -345,14 +350,24 @@ class MainActivity : AppCompatActivity() {
                         webView.loadUrl(targetUrl)
                     }
                 } else {
-                    statusText.text = if (isInstalling) {
-                        getString(R.string.status_downloading)
-                    } else {
-                        getString(R.string.status_stopped)
+                    if (isStarting && System.currentTimeMillis() - startRequestedAtMs > 30_000L) {
+                        isStarting = false
                     }
-                    toggleBtn.text = getString(R.string.action_start)
+                    statusText.text = when {
+                        isInstalling -> getString(R.string.status_downloading)
+                        isStarting -> getString(R.string.status_starting)
+                        else -> getString(R.string.status_stopped)
+                    }
+                    toggleBtn.text = if (isStarting) {
+                        getString(R.string.action_stop)
+                    } else {
+                        getString(R.string.action_start)
+                    }
                     webView.visibility = View.GONE
                     setupPanel.visibility = View.VISIBLE
+                    if (!isInstalling && !isStarting) {
+                        refreshUiState()
+                    }
                     val tail = withContext(Dispatchers.IO) {
                         LogTailer.readTail(paths.wrapperLogFile, 4096)
                     }
@@ -407,6 +422,8 @@ class MainActivity : AppCompatActivity() {
             prefs.installedPbhVersion != "custom-local"
 
         if (!needInstall && !shouldCheckUpdate) {
+            isStarting = true
+            startRequestedAtMs = System.currentTimeMillis()
             setupStatusText.text = getString(R.string.status_booting_jvm)
             PbhCoreService.start(this)
             return
@@ -489,6 +506,8 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
+                isStarting = true
+                startRequestedAtMs = System.currentTimeMillis()
                 setupStatusText.text = getString(R.string.status_booting_jvm)
                 PbhCoreService.start(this@MainActivity)
             } catch (e: Exception) {
@@ -498,7 +517,9 @@ class MainActivity : AppCompatActivity() {
                 isInstalling = false
                 setupActionBtn.isEnabled = true
                 setupProgress.visibility = View.GONE
-                refreshUiState()
+                if (!isStarting) {
+                    refreshUiState()
+                }
             }
         }
     }

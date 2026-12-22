@@ -8,6 +8,7 @@
     <string name="status_running_local">运行中 · 127.0.0.1:%1$d</string>
     <string name="lan_url_label">局域网: %1$s</string>
     <string name="status_stopped">已停止</string>
+    <string name="status_starting">启动中…</string>
     <string name="status_stopping">正在停止…</string>
     <string name="status_downloading">下载安装中…</string>
     <string name="status_booting_jvm">正在启动 OpenJDK 25 与 PeerBanHelper，请稍候…</string>
