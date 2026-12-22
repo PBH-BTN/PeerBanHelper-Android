@@ -33,6 +33,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.pbhbtn.android.core.ArchiveExtractor
 import com.pbhbtn.android.core.LogTailer
 import com.pbhbtn.android.core.NetworkUtils
@@ -105,6 +108,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        applySystemBarInsets()
 
         paths = WrapperPaths(this).also { it.ensureDirectories() }
         prefs = WrapperPrefs(this)
@@ -117,6 +121,35 @@ class MainActivity : AppCompatActivity() {
 
         refreshUiState()
         startPollingLoop()
+    }
+
+    private fun applySystemBarInsets() {
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+        val topBar = findViewById<View>(R.id.topControlBar)
+        val contentContainer = findViewById<View>(R.id.contentContainer)
+        val baseLeftPadding = topBar.paddingLeft
+        val baseTopPadding = topBar.paddingTop
+        val baseRightPadding = topBar.paddingRight
+        val baseBottomPadding = contentContainer.paddingBottom
+
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootContainer)) { _, windowInsets ->
+            val bars = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            topBar.setPadding(
+                baseLeftPadding + bars.left,
+                baseTopPadding + bars.top,
+                baseRightPadding + bars.right,
+                topBar.paddingBottom
+            )
+            contentContainer.setPadding(
+                bars.left,
+                0,
+                bars.right,
+                baseBottomPadding + bars.bottom
+            )
+            windowInsets
+        }
     }
 
     private fun bindViews() {
