@@ -65,6 +65,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          chmod +x gradlew
           ./gradlew testDebugUnitTest assembleRelease \
             -PAPP_VERSION_NAME="$APP_VERSION_NAME" \
             -PAPP_VERSION_CODE="$APP_VERSION_CODE" \

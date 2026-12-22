@@ -34,7 +34,7 @@ jobs:
             cmake;3.22.1
 
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon
+        run: chmod +x gradlew && ./gradlew testDebugUnitTest --no-daemon
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --no-daemon
