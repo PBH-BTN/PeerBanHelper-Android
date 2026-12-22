@@ -15,6 +15,10 @@ class WrapperPrefs(context: Context) {
         get() = prefs.getInt(KEY_PORT, DEFAULT_PORT)
         set(value) = prefs.edit().putInt(KEY_PORT, value.coerceIn(1024, 65535)).apply()
 
+    var autoUpdateOnStart: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_UPDATE_ON_START, true)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_UPDATE_ON_START, value).apply()
+
     var autoStartOnBoot: Boolean
         get() = prefs.getBoolean(KEY_AUTO_START_BOOT, false)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_START_BOOT, value).apply()
@@ -40,6 +44,7 @@ class WrapperPrefs(context: Context) {
         private const val KEY_MAX_HEAP_MB = "max_heap_mb"
         private const val KEY_PORT = "web_port"
         private const val KEY_AUTO_START_BOOT = "auto_start_boot"
+        private const val KEY_AUTO_UPDATE_ON_START = "auto_update_on_start"
         private const val KEY_PBH_VERSION = "pbh_version"
         private const val KEY_JRE_VERSION = "jre_version"
         private const val KEY_GITHUB_MIRROR = "github_mirror"

@@ -29,6 +29,9 @@
     <string name="downloading_jre25">正在下载 Android OpenJDK 25…</string>
     <string name="extracting_jre25">正在解压 OpenJDK 25…</string>
     <string name="fetching_pbh_release">正在查询 PBH-BTN/PeerBanHelper 最新 Release…</string>
+    <string name="checking_pbh_update">正在检查 PeerBanHelper 核心更新…</string>
+    <string name="updating_pbh_version">发现新版本 %1$s，正在自动更新…</string>
+    <string name="update_check_skipped">更新检查失败，将使用本地核心继续启动</string>
     <string name="extracting_pbh_core">正在解压 PeerBanHelper 核心文件…</string>
     <string name="install_failed">安装或更新失败: %1$s</string>
     <string name="update_success">已更新至 %1$s</string>
@@ -45,6 +48,7 @@
     <string name="setting_heap_mb">JVM 最大堆内存 (MB，默认 512，旧机可按需调至 384–768)</string>
     <string name="setting_port">WebUI 监听端口 (默认 9898)</string>
     <string name="setting_github_mirror">GitHub 下载镜像前缀 (可选，留空直连)</string>
+    <string name="setting_auto_update_on_start">每次启动前自动检查并更新 PBH 核心</string>
     <string name="setting_auto_start_boot">手机开机后自动启动服务</string>
     <string name="setting_ignore_battery_opt">申请忽略系统电池优化（防杀后台）</string>
     <string name="setting_update_core">从主仓库 Releases 更新至最新 PBH</string>

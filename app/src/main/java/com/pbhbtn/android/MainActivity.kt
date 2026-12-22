@@ -16,6 +16,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
+import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -39,6 +40,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.pbhbtn.android.core.ArchiveExtractor
 import com.pbhbtn.android.core.LogTailer
 import com.pbhbtn.android.core.NetworkUtils
+import com.pbhbtn.android.core.PbhConfigReader
 import com.pbhbtn.android.core.ReleaseFetcher
 import com.pbhbtn.android.core.WrapperPaths
 import com.pbhbtn.android.core.WrapperPrefs
@@ -52,6 +54,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 
@@ -82,6 +85,7 @@ class MainActivity : AppCompatActivity() {
     private var isInstalling = false
     private var defaultMobileUserAgent: String = ""
     private var currentLanUrl: String = "http://127.0.0.1:9898"
+    private var lastSyncedAutoLoginToken: String? = null
 
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -212,6 +216,10 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
         defaultMobileUserAgent = webView.settings.userAgentString ?: ""
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(webView, true)
+        }
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -235,7 +243,9 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
+                CookieManager.getInstance().flush()
                 injectViewportMeta(prefs.desktopWebViewMode)
+                syncAutoLoginToken()
             }
         }
         applyWebViewMode(reload = false)
@@ -326,7 +336,13 @@ class MainActivity : AppCompatActivity() {
                     webView.visibility = View.VISIBLE
                     if (!webUiLoaded) {
                         webUiLoaded = true
-                        webView.loadUrl("http://127.0.0.1:$port/")
+                        val token = withContext(Dispatchers.IO) { readPbhServerToken() }
+                        val targetUrl = if (!token.isNullOrBlank()) {
+                            "http://127.0.0.1:$port/?token=${Uri.encode(token)}"
+                        } else {
+                            "http://127.0.0.1:$port/"
+                        }
+                        webView.loadUrl(targetUrl)
                     }
                 } else {
                     statusText.text = if (isInstalling) {
@@ -349,9 +365,48 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun readPbhServerToken(): String? {
+        val configFile = File(paths.dataDir, "config/config.yml")
+        return PbhConfigReader.readServerToken(configFile)
+    }
+
+    private fun syncAutoLoginToken() {
+        scope.launch {
+            val token = withContext(Dispatchers.IO) { readPbhServerToken() } ?: return@launch
+            val quoted = JSONObject.quote(token)
+            val js = """
+                (function() {
+                  try {
+                    var cur = localStorage.getItem('authToken');
+                    if (cur !== $quoted) {
+                      localStorage.setItem('authToken', $quoted);
+                      return 'updated';
+                    }
+                    return 'same';
+                  } catch (e) {
+                    return 'err';
+                  }
+                })();
+            """.trimIndent()
+            webView.evaluateJavascript(js) { result ->
+                if (result?.contains("updated") == true && lastSyncedAutoLoginToken != token) {
+                    lastSyncedAutoLoginToken = token
+                    CookieManager.getInstance().flush()
+                    webView.reload()
+                }
+            }
+        }
+    }
+
     private fun ensureInstalledAndStart() {
         if (isInstalling) return
-        if (paths.isJreInstalled() && paths.isCoreInstalled()) {
+
+        val needInstall = !paths.isJreInstalled() || !paths.isCoreInstalled()
+        val shouldCheckUpdate = !needInstall &&
+            prefs.autoUpdateOnStart &&
+            prefs.installedPbhVersion != "custom-local"
+
+        if (!needInstall && !shouldCheckUpdate) {
             setupStatusText.text = getString(R.string.status_booting_jvm)
             PbhCoreService.start(this)
             return
@@ -396,6 +451,42 @@ class MainActivity : AppCompatActivity() {
                         ArchiveExtractor.extractPbhZip(pbhZip, paths.coreDir)
                         prefs.installedPbhVersion = release.tagName
                         pbhZip.delete()
+                    } else if (shouldCheckUpdate) {
+                        try {
+                            updateSetupMessage(getString(R.string.checking_pbh_update))
+                            val release = ReleaseFetcher.fetchLatestPbhRelease()
+                            if (release.tagName.isNotBlank() && release.tagName != prefs.installedPbhVersion) {
+                                updateSetupMessage(getString(R.string.updating_pbh_version, release.tagName))
+                                val pbhZip = File(paths.downloadCacheDir, release.assetName)
+                                ReleaseFetcher.downloadFile(
+                                    urlString = release.downloadUrl,
+                                    targetFile = pbhZip,
+                                    mirrorPrefix = prefs.githubMirrorPrefix
+                                ) { done, total ->
+                                    updateProgress(done, total, "PeerBanHelper ${release.tagName}")
+                                }
+                                updateSetupMessage(getString(R.string.extracting_pbh_core))
+                                paths.coreBackupDir.deleteRecursively()
+                                paths.coreDir.copyRecursively(paths.coreBackupDir, overwrite = true)
+                                paths.coreDir.deleteRecursively()
+                                paths.coreDir.mkdirs()
+                                ArchiveExtractor.extractPbhZip(pbhZip, paths.coreDir)
+                                pbhZip.delete()
+                                prefs.installedPbhVersion = release.tagName
+                            }
+                        } catch (updateErr: Exception) {
+                            // Never block startup if offline or GitHub API fails
+                            paths.wrapperLogFile.appendText(
+                                "[Wrapper] Auto-update check skipped: ${updateErr.message}\n"
+                            )
+                            withContext(Dispatchers.Main) {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    R.string.update_check_skipped,
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
                     }
                 }
                 setupStatusText.text = getString(R.string.status_booting_jvm)
@@ -567,10 +658,16 @@ class MainActivity : AppCompatActivity() {
             setText(prefs.githubMirrorPrefix)
         }
 
+        val autoUpdateSwitch = Switch(this).apply {
+            text = getString(R.string.setting_auto_update_on_start)
+            isChecked = prefs.autoUpdateOnStart
+            setPadding(0, 16, 0, 8)
+        }
+
         val bootSwitch = Switch(this).apply {
             text = getString(R.string.setting_auto_start_boot)
             isChecked = prefs.autoStartOnBoot
-            setPadding(0, 16, 0, 16)
+            setPadding(0, 8, 0, 16)
         }
 
         val batteryBtn = Button(this).apply {
@@ -598,7 +695,7 @@ class MainActivity : AppCompatActivity() {
             heapLabel, heapInput,
             portLabel, portInput,
             mirrorLabel, mirrorInput,
-            bootSwitch, batteryBtn, updateBtn, importBtn, rollbackBtn
+            autoUpdateSwitch, bootSwitch, batteryBtn, updateBtn, importBtn, rollbackBtn
         ).forEach { container.addView(it) }
 
         AlertDialog.Builder(this)
@@ -608,6 +705,7 @@ class MainActivity : AppCompatActivity() {
                 heapInput.text.toString().toIntOrNull()?.let { prefs.maxHeapMb = it }
                 portInput.text.toString().toIntOrNull()?.let { prefs.port = it }
                 prefs.githubMirrorPrefix = mirrorInput.text.toString()
+                prefs.autoUpdateOnStart = autoUpdateSwitch.isChecked
                 prefs.autoStartOnBoot = bootSwitch.isChecked
                 refreshUiState()
                 Toast.makeText(this, R.string.settings_saved_restart_hint, Toast.LENGTH_SHORT).show()
@@ -627,6 +725,16 @@ class MainActivity : AppCompatActivity() {
             data = Uri.parse("package:$packageName")
         }
         startActivity(intent)
+    }
+
+    override fun onPause() {
+        CookieManager.getInstance().flush()
+        super.onPause()
+    }
+
+    override fun onStop() {
+        CookieManager.getInstance().flush()
+        super.onStop()
     }
 
     override fun onDestroy() {

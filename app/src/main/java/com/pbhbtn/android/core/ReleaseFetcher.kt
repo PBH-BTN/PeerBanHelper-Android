@@ -77,8 +77,8 @@ object ReleaseFetcher {
     fun fetchLatestPbhRelease(): ReleaseAsset {
         val conn = (URL(PBH_LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
-            connectTimeout = 15_000
-            readTimeout = 20_000
+            connectTimeout = 8_000
+            readTimeout = 10_000
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("User-Agent", USER_AGENT)
         }
