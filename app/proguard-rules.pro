@@ -1,4 +1,4 @@
 # Keep JNI bridge methods
--keepclasseswithmembernames class com.pbhbtn.android.core.JvmNativeLauncher {
+-keepclasseswithmembernames class com.pbhbtn.peerbanhelper.android.core.JvmNativeLauncher {
     native <methods>;
 }

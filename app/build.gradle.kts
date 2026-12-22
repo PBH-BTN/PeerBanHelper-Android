@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.pbhbtn.android"
+    namespace = "com.pbhbtn.peerbanhelper.android"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.pbhbtn.android"
+        applicationId = "com.pbhbtn.peerbanhelper.android"
         minSdk = 26
         targetSdk = 35
         versionCode = (project.findProperty("APP_VERSION_CODE") as String?)?.toIntOrNull() ?: 1
-        versionName = (project.findProperty("APP_VERSION_NAME") as String?) ?: "0.1.0"
+        versionName = (project.findProperty("APP_VERSION_NAME") as String?) ?: "0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -59,8 +59,7 @@ android {
             }
         }
         debug {
-            applicationIdSuffix = ".debug"
-            versionNameSuffix = "-debug"
+            isMinifyEnabled = false
         }
     }
 

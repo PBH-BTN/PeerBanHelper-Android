@@ -1,4 +1,4 @@
-package com.pbhbtn.android
+package com.pbhbtn.peerbanhelper.android
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -37,14 +37,14 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import com.pbhbtn.android.core.ArchiveExtractor
-import com.pbhbtn.android.core.LogTailer
-import com.pbhbtn.android.core.NetworkUtils
-import com.pbhbtn.android.core.PbhConfigReader
-import com.pbhbtn.android.core.ReleaseFetcher
-import com.pbhbtn.android.core.WrapperPaths
-import com.pbhbtn.android.core.WrapperPrefs
-import com.pbhbtn.android.service.PbhCoreService
+import com.pbhbtn.peerbanhelper.android.core.ArchiveExtractor
+import com.pbhbtn.peerbanhelper.android.core.LogTailer
+import com.pbhbtn.peerbanhelper.android.core.NetworkUtils
+import com.pbhbtn.peerbanhelper.android.core.PbhConfigReader
+import com.pbhbtn.peerbanhelper.android.core.ReleaseFetcher
+import com.pbhbtn.peerbanhelper.android.core.WrapperPaths
+import com.pbhbtn.peerbanhelper.android.core.WrapperPrefs
+import com.pbhbtn.peerbanhelper.android.service.PbhCoreService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -712,11 +712,22 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { rollbackCore() }
         }
 
+        val githubBtn = Button(this).apply {
+            text = getString(R.string.setting_github_repo)
+            setOnClickListener {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_REPO_URL)))
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, GITHUB_REPO_URL, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
         listOf(
             heapLabel, heapInput,
             portLabel, portInput,
             mirrorLabel, mirrorInput,
-            autoUpdateSwitch, bootSwitch, batteryBtn, updateBtn, importBtn, rollbackBtn
+            autoUpdateSwitch, bootSwitch, batteryBtn, updateBtn, importBtn, rollbackBtn, githubBtn
         ).forEach { container.addView(it) }
 
         AlertDialog.Builder(this)
@@ -765,6 +776,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val GITHUB_REPO_URL = "https://github.com/PBH-BTN/PeerBanHelper-Android"
         private const val DESKTOP_USER_AGENT =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     }

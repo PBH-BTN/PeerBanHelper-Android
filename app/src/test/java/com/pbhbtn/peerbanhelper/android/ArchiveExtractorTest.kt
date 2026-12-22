@@ -1,7 +1,7 @@
-package com.pbhbtn.android
+package com.pbhbtn.peerbanhelper.android
 
-import com.pbhbtn.android.core.ArchiveExtractor
-import com.pbhbtn.android.core.WrapperPaths
+import com.pbhbtn.peerbanhelper.android.core.ArchiveExtractor
+import com.pbhbtn.peerbanhelper.android.core.WrapperPaths
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.apache.commons.compress.compressors.xz.XZCompressorOutputStream

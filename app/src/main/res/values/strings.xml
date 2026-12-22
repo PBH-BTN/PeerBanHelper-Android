@@ -55,6 +55,7 @@
     <string name="setting_update_core">从主仓库 Releases 更新至最新 PBH</string>
     <string name="setting_import_local_zip">手动导入本地 PeerBanHelper_*.zip</string>
     <string name="setting_rollback_core">回滚至上一版本 PBH 核心</string>
+    <string name="setting_github_repo">GitHub 开源仓库 (PBH-BTN/PeerBanHelper-Android)</string>
     <string name="settings_saved_restart_hint">设置已保存，重启服务后生效</string>
     <string name="battery_opt_already_ignored">已在系统电池优化白名单中</string>
 </resources>

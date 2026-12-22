@@ -1,10 +1,10 @@
-package com.pbhbtn.android.service
+package com.pbhbtn.peerbanhelper.android.service
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.pbhbtn.android.core.WrapperPaths
-import com.pbhbtn.android.core.WrapperPrefs
+import com.pbhbtn.peerbanhelper.android.core.WrapperPaths
+import com.pbhbtn.peerbanhelper.android.core.WrapperPrefs
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

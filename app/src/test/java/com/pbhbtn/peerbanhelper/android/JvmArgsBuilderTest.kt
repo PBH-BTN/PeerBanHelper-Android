@@ -1,6 +1,6 @@
-package com.pbhbtn.android
+package com.pbhbtn.peerbanhelper.android
 
-import com.pbhbtn.android.core.JvmArgsBuilder
+import com.pbhbtn.peerbanhelper.android.core.JvmArgsBuilder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

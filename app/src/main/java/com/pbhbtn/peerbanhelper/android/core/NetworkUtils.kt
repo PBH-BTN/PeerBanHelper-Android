@@ -1,4 +1,4 @@
-package com.pbhbtn.android.core
+package com.pbhbtn.peerbanhelper.android.core
 
 import java.net.Inet4Address
 import java.net.InetSocketAddress

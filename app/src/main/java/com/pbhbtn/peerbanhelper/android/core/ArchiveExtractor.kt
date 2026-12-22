@@ -1,4 +1,4 @@
-package com.pbhbtn.android.core
+package com.pbhbtn.peerbanhelper.android.core
 
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.xz.XZCompressorInputStream

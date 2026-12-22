@@ -1,4 +1,4 @@
-package com.pbhbtn.android.service
+package com.pbhbtn.peerbanhelper.android.service
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -13,13 +13,13 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
-import com.pbhbtn.android.MainActivity
-import com.pbhbtn.android.R
-import com.pbhbtn.android.core.JvmArgsBuilder
-import com.pbhbtn.android.core.JvmNativeLauncher
-import com.pbhbtn.android.core.NetworkUtils
-import com.pbhbtn.android.core.WrapperPaths
-import com.pbhbtn.android.core.WrapperPrefs
+import com.pbhbtn.peerbanhelper.android.MainActivity
+import com.pbhbtn.peerbanhelper.android.R
+import com.pbhbtn.peerbanhelper.android.core.JvmArgsBuilder
+import com.pbhbtn.peerbanhelper.android.core.JvmNativeLauncher
+import com.pbhbtn.peerbanhelper.android.core.NetworkUtils
+import com.pbhbtn.peerbanhelper.android.core.WrapperPaths
+import com.pbhbtn.peerbanhelper.android.core.WrapperPrefs
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.system.exitProcess
 
@@ -197,8 +197,8 @@ class PbhCoreService : Service() {
     }
 
     companion object {
-        const val ACTION_START = "com.pbhbtn.android.action.START"
-        const val ACTION_STOP = "com.pbhbtn.android.action.STOP"
+        const val ACTION_START = "com.pbhbtn.peerbanhelper.android.action.START"
+        const val ACTION_STOP = "com.pbhbtn.peerbanhelper.android.action.STOP"
         private const val CHANNEL_ID = "pbh_core_daemon"
         private const val NOTIFICATION_ID = 9898
 

@@ -1,6 +1,6 @@
-package com.pbhbtn.android
+package com.pbhbtn.peerbanhelper.android
 
-import com.pbhbtn.android.core.ReleaseFetcher
+import com.pbhbtn.peerbanhelper.android.core.ReleaseFetcher
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

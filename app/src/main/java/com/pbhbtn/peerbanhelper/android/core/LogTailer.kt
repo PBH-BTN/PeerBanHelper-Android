@@ -1,4 +1,4 @@
-package com.pbhbtn.android.core
+package com.pbhbtn.peerbanhelper.android.core
 
 import java.io.File
 import java.io.RandomAccessFile

@@ -100,7 +100,7 @@ static void preload_jre_library(const char *jre_dir, const char *rel_path) {
 }
 
 JNIEXPORT jint JNICALL
-Java_com_pbhbtn_android_core_JvmNativeLauncher_launchJvm(
+Java_com_pbhbtn_peerbanhelper_android_core_JvmNativeLauncher_launchJvm(
     JNIEnv *env,
     jobject thiz,
     jstring jreDirJ,
