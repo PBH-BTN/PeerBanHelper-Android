@@ -54,6 +54,17 @@
             android:textSize="12sp" />
 
         <Button
+            android:id="@+id/viewModeBtn"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="6dp"
+            android:text="@string/action_mode_desktop"
+            android:textColor="#5EEAD4"
+            android:textSize="12sp" />
+
+        <Button
             android:id="@+id/logsBtn"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"

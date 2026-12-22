@@ -66,6 +66,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
     private lateinit var lanUrlBadge: TextView
     private lateinit var toggleBtn: Button
+    private lateinit var viewModeBtn: Button
     private lateinit var logsBtn: Button
     private lateinit var settingsBtn: Button
     private lateinit var batteryWarningText: TextView
@@ -79,6 +80,7 @@ class MainActivity : AppCompatActivity() {
 
     private var webUiLoaded = false
     private var isInstalling = false
+    private var defaultMobileUserAgent: String = ""
 
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -156,6 +158,7 @@ class MainActivity : AppCompatActivity() {
         statusText = findViewById(R.id.statusText)
         lanUrlBadge = findViewById(R.id.lanUrlBadge)
         toggleBtn = findViewById(R.id.toggleBtn)
+        viewModeBtn = findViewById(R.id.viewModeBtn)
         logsBtn = findViewById(R.id.logsBtn)
         settingsBtn = findViewById(R.id.settingsBtn)
         batteryWarningText = findViewById(R.id.batteryWarningText)
@@ -191,18 +194,32 @@ class MainActivity : AppCompatActivity() {
             ensureInstalledAndStart()
         }
 
+        viewModeBtn.setOnClickListener {
+            val nextDesktop = !prefs.desktopWebViewMode
+            prefs.desktopWebViewMode = nextDesktop
+            applyWebViewMode(reload = webUiLoaded)
+            Toast.makeText(
+                this,
+                if (nextDesktop) R.string.toast_switched_desktop else R.string.toast_switched_mobile,
+                Toast.LENGTH_SHORT
+            ).show()
+        }
         logsBtn.setOnClickListener { showLogsDialog() }
         settingsBtn.setOnClickListener { showSettingsDialog() }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
+        defaultMobileUserAgent = webView.settings.userAgentString ?: ""
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             cacheMode = WebSettings.LOAD_DEFAULT
             useWideViewPort = true
             loadWithOverviewMode = true
+            setSupportZoom(true)
+            builtInZoomControls = true
+            displayZoomControls = false
         }
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = object : WebViewClient() {
@@ -214,7 +231,46 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(Intent.ACTION_VIEW, request.url))
                 return true
             }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                super.onPageFinished(view, url)
+                injectViewportMeta(prefs.desktopWebViewMode)
+            }
         }
+        applyWebViewMode(reload = false)
+    }
+
+    private fun applyWebViewMode(reload: Boolean) {
+        val desktop = prefs.desktopWebViewMode
+        // Button label shows the target mode user can switch to (or current mode clearly)
+        viewModeBtn.text = getString(if (desktop) R.string.action_mode_mobile else R.string.action_mode_desktop)
+        webView.settings.userAgentString = if (desktop) DESKTOP_USER_AGENT else defaultMobileUserAgent
+        webView.settings.useWideViewPort = true
+        webView.settings.loadWithOverviewMode = true
+        if (reload) {
+            injectViewportMeta(desktop)
+            webView.reload()
+        }
+    }
+
+    private fun injectViewportMeta(desktop: Boolean) {
+        val content = if (desktop) {
+            "width=1280, initial-scale=0.35, minimum-scale=0.25, maximum-scale=3.0, user-scalable=yes"
+        } else {
+            "width=device-width, initial-scale=1.0, user-scalable=yes"
+        }
+        val js = """
+            (function() {
+              var m = document.querySelector('meta[name="viewport"]');
+              if (!m) {
+                m = document.createElement('meta');
+                m.name = 'viewport';
+                document.head.appendChild(m);
+              }
+              m.setAttribute('content', '$content');
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(js, null)
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -574,5 +630,10 @@ class MainActivity : AppCompatActivity() {
         unregisterReceiver(batteryReceiver)
         scope.cancel()
         super.onDestroy()
+    }
+
+    companion object {
+        private const val DESKTOP_USER_AGENT =
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     }
 }

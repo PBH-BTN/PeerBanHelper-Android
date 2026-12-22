@@ -11,7 +11,7 @@ object JvmArgsBuilder {
         coreJar: File,
         dataDir: File,
         tmpDir: File,
-        maxHeapMb: Int = 384,
+        maxHeapMb: Int = 512,
         port: Int = DEFAULT_PORT
     ): Array<String> {
         val clampedHeap = maxHeapMb.coerceIn(MIN_HEAP_MB, MAX_HEAP_MB)

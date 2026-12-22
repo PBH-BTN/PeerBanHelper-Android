@@ -14,7 +14,7 @@ class JvmArgsBuilderTest {
             coreJar = File("/app/core/PeerBanHelper.jar"),
             dataDir = File("/app/pbh_data"),
             tmpDir = File("/app/core/tmp"),
-            maxHeapMb = 384,
+            maxHeapMb = 512,
             port = 9898
         ).toList()
 
@@ -25,7 +25,7 @@ class JvmArgsBuilderTest {
         assertTrue(args.contains("-Dpbh.nogui=true"))
         assertTrue(args.contains("-Dpbh.datadir=/app/pbh_data"))
         assertTrue(args.contains("-Dpbh.port=9898"))
-        assertTrue(args.contains("-Xmx384M"))
+        assertTrue(args.contains("-Xmx512M"))
         assertEquals("-jar", args[args.size - 3])
         assertEquals("/app/core/PeerBanHelper.jar", args[args.size - 2])
         assertEquals("nogui", args.last())

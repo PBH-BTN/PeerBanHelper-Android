@@ -27,6 +27,10 @@ class WrapperPrefs(context: Context) {
         get() = prefs.getString(KEY_JRE_VERSION, "") ?: ""
         set(value) = prefs.edit().putString(KEY_JRE_VERSION, value).apply()
 
+    var desktopWebViewMode: Boolean
+        get() = prefs.getBoolean(KEY_DESKTOP_WEBVIEW, false)
+        set(value) = prefs.edit().putBoolean(KEY_DESKTOP_WEBVIEW, value).apply()
+
     var githubMirrorPrefix: String
         get() = prefs.getString(KEY_GITHUB_MIRROR, "") ?: ""
         set(value) = prefs.edit().putString(KEY_GITHUB_MIRROR, value.trim()).apply()
@@ -39,8 +43,9 @@ class WrapperPrefs(context: Context) {
         private const val KEY_PBH_VERSION = "pbh_version"
         private const val KEY_JRE_VERSION = "jre_version"
         private const val KEY_GITHUB_MIRROR = "github_mirror"
+        private const val KEY_DESKTOP_WEBVIEW = "desktop_webview_mode"
 
-        const val DEFAULT_MAX_HEAP_MB = 384
+        const val DEFAULT_MAX_HEAP_MB = 512
         const val MIN_HEAP_MB = 192
         const val MAX_HEAP_MB = 1024
         const val DEFAULT_PORT = 9898

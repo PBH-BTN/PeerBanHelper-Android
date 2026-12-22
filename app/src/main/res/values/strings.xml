@@ -13,6 +13,10 @@
 
     <string name="action_start">启动</string>
     <string name="action_stop">停止</string>
+    <string name="action_mode_desktop">电脑版</string>
+    <string name="action_mode_mobile">手机版</string>
+    <string name="toast_switched_desktop">已切换为电脑版视图（支持双指缩放）</string>
+    <string name="toast_switched_mobile">已切换为手机版视图</string>
     <string name="action_logs">日志</string>
     <string name="action_settings">设置</string>
     <string name="action_save">保存</string>
@@ -37,7 +41,7 @@
     <string name="logs_empty">暂无日志输出</string>
 
     <string name="settings_title">外壳设置</string>
-    <string name="setting_heap_mb">JVM 最大堆内存 (MB，建议 384–512)</string>
+    <string name="setting_heap_mb">JVM 最大堆内存 (MB，默认 512，旧机可按需调至 384–768)</string>
     <string name="setting_port">WebUI 监听端口 (默认 9898)</string>
     <string name="setting_github_mirror">GitHub 下载镜像前缀 (可选，留空直连)</string>
     <string name="setting_auto_start_boot">手机开机后自动启动服务</string>
