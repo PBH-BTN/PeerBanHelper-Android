@@ -81,6 +81,7 @@ class MainActivity : AppCompatActivity() {
     private var webUiLoaded = false
     private var isInstalling = false
     private var defaultMobileUserAgent: String = ""
+    private var currentLanUrl: String = "http://127.0.0.1:9898"
 
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -171,7 +172,7 @@ class MainActivity : AppCompatActivity() {
         webView = findViewById(R.id.webView)
 
         lanUrlBadge.setOnClickListener {
-            val url = lanUrlBadge.text.toString()
+            val url = currentLanUrl
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("PeerBanHelper WebUI", url))
             Toast.makeText(this, getString(R.string.copied_url, url), Toast.LENGTH_SHORT).show()
@@ -285,7 +286,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshUiState() {
         val lanIp = NetworkUtils.getLanIpv4Address()
-        lanUrlBadge.text = "http://$lanIp:${prefs.port}"
+        currentLanUrl = "http://$lanIp:${prefs.port}"
+        lanUrlBadge.text = getString(R.string.lan_url_label, currentLanUrl)
 
         val jreReady = paths.isJreInstalled()
         val coreReady = paths.isCoreInstalled()
@@ -314,10 +316,11 @@ class MainActivity : AppCompatActivity() {
                 val port = prefs.port
                 val portOpen = withContext(Dispatchers.IO) { NetworkUtils.isLocalPortOpen(port) }
                 val lanIp = withContext(Dispatchers.IO) { NetworkUtils.getLanIpv4Address() }
-                lanUrlBadge.text = "http://$lanIp:$port"
+                currentLanUrl = "http://$lanIp:$port"
+                lanUrlBadge.text = getString(R.string.lan_url_label, currentLanUrl)
 
                 if (portOpen) {
-                    statusText.text = getString(R.string.status_running)
+                    statusText.text = getString(R.string.status_running_local, port)
                     toggleBtn.text = getString(R.string.action_stop)
                     setupPanel.visibility = View.GONE
                     webView.visibility = View.VISIBLE
