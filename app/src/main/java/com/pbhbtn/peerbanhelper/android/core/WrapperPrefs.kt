@@ -39,6 +39,10 @@ class WrapperPrefs(context: Context) {
         get() = prefs.getString(KEY_GITHUB_MIRROR, "") ?: ""
         set(value) = prefs.edit().putString(KEY_GITHUB_MIRROR, value.trim()).apply()
 
+    var keepAliveOverlayEnabled: Boolean
+        get() = prefs.getBoolean(KEY_KEEP_ALIVE_OVERLAY, false)
+        set(value) = prefs.edit().putBoolean(KEY_KEEP_ALIVE_OVERLAY, value).apply()
+
     companion object {
         private const val PREFS_NAME = "pbh_wrapper_prefs"
         private const val KEY_MAX_HEAP_MB = "max_heap_mb"
@@ -49,6 +53,7 @@ class WrapperPrefs(context: Context) {
         private const val KEY_JRE_VERSION = "jre_version"
         private const val KEY_GITHUB_MIRROR = "github_mirror"
         private const val KEY_DESKTOP_WEBVIEW = "desktop_webview_mode"
+        private const val KEY_KEEP_ALIVE_OVERLAY = "keep_alive_overlay"
 
         const val DEFAULT_MAX_HEAP_MB = 512
         const val MIN_HEAP_MB = 192

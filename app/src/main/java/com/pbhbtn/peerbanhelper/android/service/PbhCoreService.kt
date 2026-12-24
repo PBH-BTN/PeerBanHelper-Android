@@ -8,10 +8,18 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Color
+import android.graphics.PixelFormat
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import com.pbhbtn.peerbanhelper.android.MainActivity
 import com.pbhbtn.peerbanhelper.android.R
@@ -26,8 +34,11 @@ import kotlin.system.exitProcess
 class PbhCoreService : Service() {
 
     private val running = AtomicBoolean(false)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private var overlayView: View? = null
+    private var currentPort: Int = WrapperPrefs.DEFAULT_PORT
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -37,23 +48,40 @@ class PbhCoreService : Service() {
                 stopPbhProcess()
                 return START_NOT_STICKY
             }
+            ACTION_SYNC_OVERLAY -> {
+                if (running.get()) {
+                    val enabled = intent.getBooleanExtra(
+                        EXTRA_OVERLAY_ENABLED,
+                        WrapperPrefs(this).keepAliveOverlayEnabled
+                    )
+                    syncKeepAliveOverlay(enabled)
+                    updateRunningNotification(currentPort)
+                }
+                return START_STICKY
+            }
             ACTION_START, null -> {
-                startPbhProcess()
+                val overlayEnabled = if (intent?.hasExtra(EXTRA_OVERLAY_ENABLED) == true) {
+                    intent.getBooleanExtra(EXTRA_OVERLAY_ENABLED, false)
+                } else {
+                    WrapperPrefs(this).keepAliveOverlayEnabled
+                }
+                startPbhProcess(overlayEnabled)
                 return START_STICKY
             }
         }
         return START_NOT_STICKY
     }
 
-    private fun startPbhProcess() {
+    private fun startPbhProcess(overlayEnabled: Boolean) {
         val paths = WrapperPaths(this)
         paths.ensureDirectories()
         val prefs = WrapperPrefs(this)
         val port = prefs.port
+        currentPort = port
 
         createNotificationChannel()
-        val lanIp = NetworkUtils.getLanIpv4Address()
-        val notification = buildNotification("WebUI: http://$lanIp:$port")
+        syncKeepAliveOverlay(overlayEnabled)
+        val notification = buildRunningNotification(port)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
@@ -104,6 +132,7 @@ class PbhCoreService : Service() {
                 paths.wrapperLogFile.appendText("\n[Wrapper] Fatal error: ${t.stackTraceToString()}\n")
             } finally {
                 running.set(false)
+                removeKeepAliveOverlay()
                 releaseLocks()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -114,11 +143,71 @@ class PbhCoreService : Service() {
 
     private fun stopPbhProcess() {
         running.set(false)
+        removeKeepAliveOverlay()
         releaseLocks()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
         // Terminate dedicated :pbh_core process cleanly to reclaim 100% of JVM memory
         exitProcess(0)
+    }
+
+    private fun syncKeepAliveOverlay(enabled: Boolean) {
+        if (enabled && Settings.canDrawOverlays(this)) {
+            attachKeepAliveOverlay()
+        } else {
+            removeKeepAliveOverlay()
+        }
+    }
+
+    private fun attachKeepAliveOverlay() {
+        mainHandler.post {
+            if (overlayView != null) return@post
+            if (!Settings.canDrawOverlays(this)) return@post
+            try {
+                val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                val view = View(this).apply {
+                    setBackgroundColor(Color.TRANSPARENT)
+                }
+                val params = WindowManager.LayoutParams(
+                    1,
+                    1,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.TRANSLUCENT
+                ).apply {
+                    gravity = Gravity.TOP or Gravity.START
+                    x = 0
+                    y = 0
+                }
+                wm.addView(view, params)
+                overlayView = view
+            } catch (_: Exception) {
+                overlayView = null
+            }
+        }
+    }
+
+    private fun removeKeepAliveOverlay() {
+        val removeAction = {
+            val view = overlayView
+            if (view != null) {
+                try {
+                    val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                    wm.removeViewImmediate(view)
+                } catch (_: Exception) {
+                } finally {
+                    overlayView = null
+                }
+            }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            removeAction()
+        } else {
+            mainHandler.post(removeAction)
+        }
     }
 
     private fun acquireLocks() {
@@ -167,6 +256,22 @@ class PbhCoreService : Service() {
         nm.createNotificationChannel(channel)
     }
 
+    private fun buildRunningNotification(port: Int): Notification {
+        val lanIp = NetworkUtils.getLanIpv4Address()
+        val url = "http://$lanIp:$port"
+        val contentText = if (overlayView != null || (WrapperPrefs(this).keepAliveOverlayEnabled && Settings.canDrawOverlays(this))) {
+            getString(R.string.notification_content_running_overlay, url)
+        } else {
+            getString(R.string.notification_content_running, url)
+        }
+        return buildNotification(contentText)
+    }
+
+    private fun updateRunningNotification(port: Int) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(NOTIFICATION_ID, buildRunningNotification(port))
+    }
+
     private fun buildNotification(contentText: String): Notification {
         val openIntent = PendingIntent.getActivity(
             this,
@@ -185,13 +290,18 @@ class PbhCoreService : Service() {
             .setSmallIcon(android.R.drawable.stat_sys_upload_done)
             .setContentTitle(getString(R.string.notification_title))
             .setContentText(contentText)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(true)
+            .setAutoCancel(false)
             .setContentIntent(openIntent)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.action_stop), stopIntent)
             .build()
     }
 
     override fun onDestroy() {
+        removeKeepAliveOverlay()
         releaseLocks()
         super.onDestroy()
     }
@@ -199,12 +309,24 @@ class PbhCoreService : Service() {
     companion object {
         const val ACTION_START = "com.pbhbtn.peerbanhelper.android.action.START"
         const val ACTION_STOP = "com.pbhbtn.peerbanhelper.android.action.STOP"
+        const val ACTION_SYNC_OVERLAY = "com.pbhbtn.peerbanhelper.android.action.SYNC_OVERLAY"
+        const val EXTRA_OVERLAY_ENABLED = "extra_overlay_enabled"
         private const val CHANNEL_ID = "pbh_core_daemon"
         private const val NOTIFICATION_ID = 9898
 
         fun start(context: Context) {
-            val intent = Intent(context, PbhCoreService::class.java).setAction(ACTION_START)
+            val prefs = WrapperPrefs(context)
+            val intent = Intent(context, PbhCoreService::class.java)
+                .setAction(ACTION_START)
+                .putExtra(EXTRA_OVERLAY_ENABLED, prefs.keepAliveOverlayEnabled)
             context.startForegroundService(intent)
+        }
+
+        fun syncOverlay(context: Context, enabled: Boolean) {
+            val intent = Intent(context, PbhCoreService::class.java)
+                .setAction(ACTION_SYNC_OVERLAY)
+                .putExtra(EXTRA_OVERLAY_ENABLED, enabled)
+            context.startService(intent)
         }
 
         fun stop(context: Context) {

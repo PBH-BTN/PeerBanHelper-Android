@@ -38,10 +38,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.pbhbtn.peerbanhelper.android.core.ArchiveExtractor
+import com.pbhbtn.peerbanhelper.android.core.InstallTaskManager
 import com.pbhbtn.peerbanhelper.android.core.LogTailer
 import com.pbhbtn.peerbanhelper.android.core.NetworkUtils
 import com.pbhbtn.peerbanhelper.android.core.PbhConfigReader
-import com.pbhbtn.peerbanhelper.android.core.ReleaseFetcher
 import com.pbhbtn.peerbanhelper.android.core.WrapperPaths
 import com.pbhbtn.peerbanhelper.android.core.WrapperPrefs
 import com.pbhbtn.peerbanhelper.android.service.PbhCoreService
@@ -82,16 +82,34 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
 
     private var webUiLoaded = false
-    private var isInstalling = false
     private var isStarting = false
     private var startRequestedAtMs = 0L
     private var defaultMobileUserAgent: String = ""
     private var currentLanUrl: String = "http://127.0.0.1:9898"
     private var lastSyncedAutoLoginToken: String? = null
+    @SuppressLint("UseSwitchCompatOrMaterialCode")
+    private var pendingOverlaySwitch: Switch? = null
 
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { /* Best-effort notification permission */ }
+
+    private val overlayPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val granted = Settings.canDrawOverlays(this)
+        if (granted) {
+            prefs.keepAliveOverlayEnabled = true
+            pendingOverlaySwitch?.isChecked = true
+            syncOverlayIfServiceRunning(true)
+            Toast.makeText(this, R.string.overlay_permission_granted, Toast.LENGTH_SHORT).show()
+        } else {
+            prefs.keepAliveOverlayEnabled = false
+            pendingOverlaySwitch?.isChecked = false
+            Toast.makeText(this, R.string.overlay_permission_denied, Toast.LENGTH_SHORT).show()
+        }
+        pendingOverlaySwitch = null
+    }
 
     private val importZipLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -129,6 +147,7 @@ class MainActivity : AppCompatActivity() {
         registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
 
         refreshUiState()
+        observeInstallState()
         startPollingLoop()
     }
 
@@ -353,8 +372,9 @@ class MainActivity : AppCompatActivity() {
                     if (isStarting && System.currentTimeMillis() - startRequestedAtMs > 30_000L) {
                         isStarting = false
                     }
+                    val installing = InstallTaskManager.state.value.isRunning
                     statusText.text = when {
-                        isInstalling -> getString(R.string.status_downloading)
+                        installing -> getString(R.string.status_downloading)
                         isStarting -> getString(R.string.status_starting)
                         else -> getString(R.string.status_stopped)
                     }
@@ -365,7 +385,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     webView.visibility = View.GONE
                     setupPanel.visibility = View.VISIBLE
-                    if (!isInstalling && !isStarting) {
+                    if (!installing && !isStarting) {
                         refreshUiState()
                     }
                     val tail = withContext(Dispatchers.IO) {
@@ -413,8 +433,59 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun observeInstallState() {
+        scope.launch {
+            InstallTaskManager.state.collect { state ->
+                renderInstallState(state)
+            }
+        }
+    }
+
+    private fun renderInstallState(state: InstallTaskManager.InstallState) {
+        if (state.isRunning) {
+            setupActionBtn.isEnabled = false
+            setupProgress.visibility = View.VISIBLE
+            setupProgress.isIndeterminate = state.progressPercent < 0
+            if (state.progressPercent >= 0) {
+                setupProgress.progress = state.progressPercent
+            }
+            if (state.message.isNotBlank()) {
+                setupStatusText.text = state.message
+            }
+            statusText.text = getString(R.string.status_downloading)
+            return
+        }
+
+        setupActionBtn.isEnabled = true
+        setupProgress.visibility = View.GONE
+
+        when (state.phase) {
+            InstallTaskManager.Phase.COMPLETED -> {
+                if (state.startedService) {
+                    isStarting = true
+                    startRequestedAtMs = System.currentTimeMillis()
+                    setupStatusText.text = state.message.ifBlank { getString(R.string.status_booting_jvm) }
+                } else {
+                    refreshUiState()
+                }
+                InstallTaskManager.acknowledgeTerminalState()
+            }
+            InstallTaskManager.Phase.FAILED -> {
+                setupStatusText.text = state.message
+                Toast.makeText(this, state.errorMessage ?: state.message, Toast.LENGTH_LONG).show()
+                InstallTaskManager.acknowledgeTerminalState()
+            }
+            InstallTaskManager.Phase.IDLE -> {
+                if (!isStarting) {
+                    refreshUiState()
+                }
+            }
+            else -> Unit
+        }
+    }
+
     private fun ensureInstalledAndStart() {
-        if (isInstalling) return
+        if (InstallTaskManager.state.value.isRunning) return
 
         val needInstall = !paths.isJreInstalled() || !paths.isCoreInstalled()
         val shouldCheckUpdate = !needInstall &&
@@ -429,143 +500,13 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        isInstalling = true
-        setupActionBtn.isEnabled = false
-        setupProgress.visibility = View.VISIBLE
-        setupProgress.isIndeterminate = true
-
-        scope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    if (!paths.isJreInstalled()) {
-                        updateSetupMessage(getString(R.string.downloading_jre25))
-                        val jreZip = File(paths.downloadCacheDir, "jre25-pojav.zip")
-                        ReleaseFetcher.downloadFile(
-                            urlString = ReleaseFetcher.JRE25_DOWNLOAD_URL,
-                            targetFile = jreZip,
-                            mirrorPrefix = prefs.githubMirrorPrefix
-                        ) { done, total ->
-                            updateProgress(done, total, getString(R.string.downloading_jre25))
-                        }
-                        updateSetupMessage(getString(R.string.extracting_jre25))
-                        val jreVer = ArchiveExtractor.extractPojavJre25Zip(jreZip, paths.jreDir)
-                        prefs.installedJreVersion = jreVer
-                        jreZip.delete()
-                    }
-
-                    if (!paths.isCoreInstalled()) {
-                        updateSetupMessage(getString(R.string.fetching_pbh_release))
-                        val release = ReleaseFetcher.fetchLatestPbhRelease()
-                        val pbhZip = File(paths.downloadCacheDir, release.assetName)
-                        ReleaseFetcher.downloadFile(
-                            urlString = release.downloadUrl,
-                            targetFile = pbhZip,
-                            mirrorPrefix = prefs.githubMirrorPrefix
-                        ) { done, total ->
-                            updateProgress(done, total, "PeerBanHelper ${release.tagName}")
-                        }
-                        updateSetupMessage(getString(R.string.extracting_pbh_core))
-                        ArchiveExtractor.extractPbhZip(pbhZip, paths.coreDir)
-                        prefs.installedPbhVersion = release.tagName
-                        pbhZip.delete()
-                    } else if (shouldCheckUpdate) {
-                        try {
-                            updateSetupMessage(getString(R.string.checking_pbh_update))
-                            val release = ReleaseFetcher.fetchLatestPbhRelease()
-                            if (release.tagName.isNotBlank() && release.tagName != prefs.installedPbhVersion) {
-                                updateSetupMessage(getString(R.string.updating_pbh_version, release.tagName))
-                                val pbhZip = File(paths.downloadCacheDir, release.assetName)
-                                ReleaseFetcher.downloadFile(
-                                    urlString = release.downloadUrl,
-                                    targetFile = pbhZip,
-                                    mirrorPrefix = prefs.githubMirrorPrefix
-                                ) { done, total ->
-                                    updateProgress(done, total, "PeerBanHelper ${release.tagName}")
-                                }
-                                updateSetupMessage(getString(R.string.extracting_pbh_core))
-                                paths.coreBackupDir.deleteRecursively()
-                                paths.coreDir.copyRecursively(paths.coreBackupDir, overwrite = true)
-                                paths.coreDir.deleteRecursively()
-                                paths.coreDir.mkdirs()
-                                ArchiveExtractor.extractPbhZip(pbhZip, paths.coreDir)
-                                pbhZip.delete()
-                                prefs.installedPbhVersion = release.tagName
-                            }
-                        } catch (updateErr: Exception) {
-                            // Never block startup if offline or GitHub API fails
-                            paths.wrapperLogFile.appendText(
-                                "[Wrapper] Auto-update check skipped: ${updateErr.message}\n"
-                            )
-                            withContext(Dispatchers.Main) {
-                                Toast.makeText(
-                                    this@MainActivity,
-                                    R.string.update_check_skipped,
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        }
-                    }
-                }
-                isStarting = true
-                startRequestedAtMs = System.currentTimeMillis()
-                setupStatusText.text = getString(R.string.status_booting_jvm)
-                PbhCoreService.start(this@MainActivity)
-            } catch (e: Exception) {
-                setupStatusText.text = getString(R.string.install_failed, e.message ?: "Unknown error")
-                Toast.makeText(this@MainActivity, e.message, Toast.LENGTH_LONG).show()
-            } finally {
-                isInstalling = false
-                setupActionBtn.isEnabled = true
-                setupProgress.visibility = View.GONE
-                if (!isStarting) {
-                    refreshUiState()
-                }
-            }
-        }
+        InstallTaskManager.startInstallOrUpdateAndLaunch(this)
     }
 
     private fun updateLatestPbhCore() {
-        if (isInstalling) return
-        isInstalling = true
-        PbhCoreService.stop(this)
+        if (InstallTaskManager.state.value.isRunning) return
         webUiLoaded = false
-        setupProgress.visibility = View.VISIBLE
-        setupProgress.isIndeterminate = true
-
-        scope.launch {
-            try {
-                val tag = withContext(Dispatchers.IO) {
-                    val release = ReleaseFetcher.fetchLatestPbhRelease()
-                    val pbhZip = File(paths.downloadCacheDir, release.assetName)
-                    ReleaseFetcher.downloadFile(
-                        urlString = release.downloadUrl,
-                        targetFile = pbhZip,
-                        mirrorPrefix = prefs.githubMirrorPrefix
-                    ) { done, total ->
-                        updateProgress(done, total, "PeerBanHelper ${release.tagName}")
-                    }
-                    // Backup current core before replacing
-                    if (paths.isCoreInstalled()) {
-                        paths.coreBackupDir.deleteRecursively()
-                        paths.coreDir.copyRecursively(paths.coreBackupDir, overwrite = true)
-                    }
-                    paths.coreDir.deleteRecursively()
-                    paths.coreDir.mkdirs()
-                    ArchiveExtractor.extractPbhZip(pbhZip, paths.coreDir)
-                    pbhZip.delete()
-                    prefs.installedPbhVersion = release.tagName
-                    release.tagName
-                }
-                Toast.makeText(this@MainActivity, getString(R.string.update_success, tag), Toast.LENGTH_SHORT).show()
-                PbhCoreService.start(this@MainActivity)
-            } catch (e: Exception) {
-                Toast.makeText(this@MainActivity, getString(R.string.install_failed, e.message ?: ""), Toast.LENGTH_LONG).show()
-            } finally {
-                isInstalling = false
-                setupProgress.visibility = View.GONE
-                refreshUiState()
-            }
-        }
+        InstallTaskManager.startForceUpdateCore(this)
     }
 
     private fun rollbackCore() {
@@ -609,22 +550,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateSetupMessage(msg: String) {
-        scope.launch(Dispatchers.Main) {
-            setupStatusText.text = msg
-        }
-    }
-
-    private fun updateProgress(done: Long, total: Long, label: String) {
-        scope.launch(Dispatchers.Main) {
-            if (total > 0) {
-                val pct = ((done * 100) / total).toInt().coerceIn(0, 100)
-                setupProgress.isIndeterminate = false
-                setupProgress.progress = pct
-                setupStatusText.text = "$label ($pct%)"
-            } else {
-                setupProgress.isIndeterminate = true
-                setupStatusText.text = "$label (${done / 1024} KB)"
+    private fun syncOverlayIfServiceRunning(enabled: Boolean) {
+        scope.launch {
+            val running = withContext(Dispatchers.IO) { NetworkUtils.isLocalPortOpen(prefs.port) }
+            if (running || isStarting) {
+                PbhCoreService.syncOverlay(this@MainActivity, enabled)
             }
         }
     }
@@ -688,7 +618,29 @@ class MainActivity : AppCompatActivity() {
         val bootSwitch = Switch(this).apply {
             text = getString(R.string.setting_auto_start_boot)
             isChecked = prefs.autoStartOnBoot
+            setPadding(0, 8, 0, 8)
+        }
+
+        val overlaySwitch = Switch(this).apply {
+            text = getString(R.string.setting_keep_alive_overlay)
+            isChecked = prefs.keepAliveOverlayEnabled && Settings.canDrawOverlays(this@MainActivity)
             setPadding(0, 8, 0, 16)
+            setOnCheckedChangeListener { _, isChecked ->
+                if (isChecked && !Settings.canDrawOverlays(this@MainActivity)) {
+                    this.isChecked = false
+                    pendingOverlaySwitch = this
+                    Toast.makeText(
+                        this@MainActivity,
+                        R.string.overlay_permission_request_hint,
+                        Toast.LENGTH_LONG
+                    ).show()
+                    val intent = Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                    overlayPermissionLauncher.launch(intent)
+                }
+            }
         }
 
         val batteryBtn = Button(this).apply {
@@ -727,7 +679,7 @@ class MainActivity : AppCompatActivity() {
             heapLabel, heapInput,
             portLabel, portInput,
             mirrorLabel, mirrorInput,
-            autoUpdateSwitch, bootSwitch, batteryBtn, updateBtn, importBtn, rollbackBtn, githubBtn
+            autoUpdateSwitch, bootSwitch, overlaySwitch, batteryBtn, updateBtn, importBtn, rollbackBtn, githubBtn
         ).forEach { container.addView(it) }
 
         AlertDialog.Builder(this)
@@ -739,6 +691,9 @@ class MainActivity : AppCompatActivity() {
                 prefs.githubMirrorPrefix = mirrorInput.text.toString()
                 prefs.autoUpdateOnStart = autoUpdateSwitch.isChecked
                 prefs.autoStartOnBoot = bootSwitch.isChecked
+                val overlayEnabled = overlaySwitch.isChecked && Settings.canDrawOverlays(this)
+                prefs.keepAliveOverlayEnabled = overlayEnabled
+                syncOverlayIfServiceRunning(overlayEnabled)
                 refreshUiState()
                 Toast.makeText(this, R.string.settings_saved_restart_hint, Toast.LENGTH_SHORT).show()
             }

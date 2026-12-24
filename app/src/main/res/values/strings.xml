@@ -3,7 +3,15 @@
     <string name="app_name">PeerBanHelper</string>
     <string name="notification_channel_name">PeerBanHelper 守护服务</string>
     <string name="notification_channel_desc">保持 PeerBanHelper 在后台 7×24 运行并展示局域网 WebUI 地址</string>
-    <string name="notification_title">PeerBanHelper 运行中</string>
+    <string name="notification_title">PeerBanHelper 后台保活运行中</string>
+    <string name="notification_content_running">WebUI: %1$s · 常驻保活中</string>
+    <string name="notification_content_running_overlay">WebUI: %1$s · 悬浮窗保活已开启</string>
+    <string name="download_channel_name">组件下载与更新</string>
+    <string name="download_channel_desc">展示 JRE 25 与 PeerBanHelper 核心的后台下载和解压进度</string>
+    <string name="download_notif_title">PeerBanHelper 下载任务</string>
+    <string name="download_notif_done_title">PeerBanHelper 下载安装完成</string>
+    <string name="download_notif_done_text">组件已就绪，点击返回应用查看</string>
+    <string name="download_notif_failed_title">PeerBanHelper 下载安装失败</string>
 
     <string name="status_running_local">运行中 · 127.0.0.1:%1$d</string>
     <string name="lan_url_label">局域网: %1$s</string>
@@ -51,6 +59,10 @@
     <string name="setting_github_mirror">GitHub 下载镜像前缀 (可选，留空直连)</string>
     <string name="setting_auto_update_on_start">每次启动前自动检查并更新 PBH 核心</string>
     <string name="setting_auto_start_boot">手机开机后自动启动服务</string>
+    <string name="setting_keep_alive_overlay">1×1 透明悬浮窗保活（需悬浮窗权限，防系统杀后台）</string>
+    <string name="overlay_permission_granted">悬浮窗权限已授予，1×1 保活悬浮窗已启用</string>
+    <string name="overlay_permission_denied">未授予悬浮窗权限，无法开启 1×1 悬浮窗保活</string>
+    <string name="overlay_permission_request_hint">请在系统设置中允许 PeerBanHelper 显示在其他应用上层</string>
     <string name="setting_ignore_battery_opt">申请忽略系统电池优化（防杀后台）</string>
     <string name="setting_update_core">从主仓库 Releases 更新至最新 PBH</string>
     <string name="setting_import_local_zip">手动导入本地 PeerBanHelper_*.zip</string>
